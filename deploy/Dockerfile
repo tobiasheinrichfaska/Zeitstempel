@@ -7,13 +7,13 @@
 #   docker build -f deploy/Dockerfile -t zeitstempel-relay:0.1.0 .
 #
 # Starten (Beispiel; die Schlüsseldatei liegt auf dem Host in /etc/zeitstempel/relay-keys.json):
-#   docker run -d --name zeitstempel-relay --restart=always --read-only --cap-drop=ALL \
+#   docker run -d --name zeitstempel-relay --restart=always --read-only --tmpfs /tmp --cap-drop=ALL \
 #     --security-opt=no-new-privileges --env-file deploy/relay.env \
 #     -p 127.0.0.1:8080:8080 -v /etc/zeitstempel:/etc/zeitstempel:ro zeitstempel-relay:0.1.0
 # Das VERZEICHNIS wird eingehängt, nicht die Datei: das Relay liest die Datei alle 5 s neu, und eine atomar ersetzte
 # Datei (neue Datei schreiben, umbenennen) bliebe bei einem Einzeldatei-Mount im Container die alte.
 #
-# Container-Dienst ohne Datei-Mount: den Inhalt der Schlüsseldatei als RELAY_KEYS_JSON setzen (relay/container-start.ts
+# Container-Dienst ohne Datei-Mount (mit --read-only dann --tmpfs /tmp: das Startskript schreibt die Datei nach /tmp): den Inhalt der Schlüsseldatei als RELAY_KEYS_JSON setzen (relay/container-start.ts
 # schreibt ihn in eine Datei und startet das Relay; ein Wechsel wirkt mit dem Neustart).
 #
 # Das Relay hat keine Abhängigkeit zur Laufzeit: kein "npm install", kein Bau. Es läuft ungebaut mit dem Type-Stripping

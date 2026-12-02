@@ -170,6 +170,22 @@ describe('env template', () => {
   });
 });
 
+describe('env template with the image', () => {
+  it('does not set RELAY_HOST actively: --env-file would override the ENV RELAY_HOST=0.0.0.0 of the image', () => {
+    expect(dockerfile).toMatch(/^\s*RELAY_HOST=0\.0\.0\.0/m);
+    expect(active(envFile).filter((l) => /^RELAY_HOST=/.test(l))).toEqual([]);
+    expect(envFile).toMatch(/^# RELAY_HOST=127\.0\.0\.1$/m);
+  });
+  it('docs: key directory searchable for UID 10001 and --tmpfs /tmp wherever --read-only is shown', () => {
+    expect(betrieb).toMatch(/0755/);
+    expect(betrieb).toMatch(/durchsuchbar/);
+    for (const text of [dockerfile, betrieb]) {
+      if (text.includes('--read-only')) expect(text).toContain('--tmpfs /tmp');
+    }
+    expect(betrieb).toMatch(/RELAY_KEYS_JSON[\s\S]*--tmpfs \/tmp/);
+  });
+});
+
 describe('proxy templates', () => {
   const singleSeconds = (RELAY_LIMITS.maxWaitDefaultMs + 17_000) / 1000 + 3;
   it('nginx: limit_req only in the stamp location, preflight keyless, keepalive upstream', () => {
@@ -191,6 +207,14 @@ describe('proxy templates', () => {
     }
     expect(active(nginx).join('\n')).not.toMatch(/\brewrite\b/);
     expect(stamp![1]).toContain('proxy_set_header X-Forwarded-For "";');
+  });
+  it('nginx: upstream keepalive_timeout stays below the 5 s idle time of a non-loopback relay', () => {
+    const block = /upstream zeitstempel_relay \{([^}]*)\}/.exec(nginx);
+    expect(block, 'upstream block').not.toBeNull();
+    const m = /^\s*keepalive_timeout\s+(\d+)s;/m.exec(block![1]!);
+    expect(m, 'keepalive_timeout in upstream').not.toBeNull();
+    expect(Number(m![1]) * 1000).toBeLessThan(RELAY_LIMITS.keepAliveDirectMs);
+    expect(betrieb).toContain('RELAY_KEEPALIVE_MS=65000');
   });
   it('nginx: time-outs match docs/relay.md (single operation, 130 s upper bound named)', () => {
     expect(nginx).toMatch(new RegExp(`proxy_read_timeout\\s+${singleSeconds}s;`));

@@ -18,6 +18,8 @@ export interface ResponseLike {
   status: number;
   headers: { get(name: string): string | null };
   text(): Promise<string>;
+  /** Optional (a real `Response` has it): a stream body is read in chunks with a byte cap instead of through `text()`. */
+  body?: object | null;
 }
 
 export interface FetchInit {
@@ -633,10 +635,8 @@ class Session {
     const c = this.c;
     let answer: unknown;
     try {
-      const text = await res.text();
-      if (typeof text !== 'string' || text.length > MAX_ANSWER_CHARS) {
-        return failure('bad-response', { detail: 'size' });
-      }
+      const text = await readBounded(res, MAX_ANSWER_CHARS);
+      if (text === null) return failure('bad-response', { detail: 'size' });
       answer = JSON.parse(text);
     } catch {
       return failure('bad-response', { detail: 'json' });
@@ -697,11 +697,64 @@ class Session {
   }
 }
 
+interface BodyStream {
+  getReader(): {
+    read(): Promise<{ done: boolean; value?: Uint8Array }>;
+    cancel(reason?: unknown): Promise<void>;
+  };
+  cancel?(reason?: unknown): Promise<void>;
+}
+
+/**
+ * The body as text, or `null` when it is longer than `maxChars`. With a stream body the bytes are counted while they
+ * arrive (UTF-8 has at most 4 bytes per character): past the cap the reader is cancelled and nothing more is pulled, so a
+ * faulty relay cannot make the client buffer without limit. `Content-Length` above the cap ends before the first read.
+ * Without a stream (`body` missing) it falls back to `text()`. A read that fails (abort, deadline) throws, as `text()` did.
+ */
+async function readBounded(res: ResponseLike, maxChars: number): Promise<string | null> {
+  const maxBytes = maxChars * 4;
+  const body = res.body as BodyStream | null | undefined;
+  if (body === undefined || body === null || typeof body.getReader !== 'function') {
+    const text = await res.text();
+    return typeof text !== 'string' || text.length > maxChars ? null : text;
+  }
+  const declared = res.headers.get('Content-Length');
+  if (typeof declared === 'string' && /^\d{1,15}$/.test(declared) && Number(declared) > maxBytes) {
+    void Promise.resolve(body.cancel?.()).catch(() => {});
+    return null;
+  }
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!(value instanceof Uint8Array)) {
+      void reader.cancel().catch(() => {});
+      return null;
+    }
+    total += value.length;
+    if (total > maxBytes) {
+      void reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(total);
+  let at = 0;
+  for (const part of parts) {
+    all.set(part, at);
+    at += part.length;
+  }
+  const text = new TextDecoder().decode(all);
+  return text.length > maxChars ? null : text;
+}
+
 /** `{ error, reason }` of a relay error answer; nothing that does not look like a code is kept. */
 async function readError(res: ResponseLike): Promise<{ code?: string; reason?: string }> {
   try {
-    const text = await res.text();
-    if (typeof text !== 'string' || text.length > MAX_ERROR_CHARS) return {};
+    const text = await readBounded(res, MAX_ERROR_CHARS);
+    if (text === null) return {};
     const f = plainFields(JSON.parse(text), ['error', 'reason'], []);
     if (f === null) return {};
     return {

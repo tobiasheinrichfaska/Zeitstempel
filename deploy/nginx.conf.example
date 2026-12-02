@@ -24,6 +24,10 @@ limit_conn_zone $binary_remote_addr zone=zs_conn:10m;
 
 upstream zeitstempel_relay {
     server 127.0.0.1:8080;
+    # Das Relay schließt Leerlauf-Verbindungen bei jeder Bindung außer Loopback (Container: 0.0.0.0) nach 5 s
+    # (docs/relay.md, "Leerlauf-Verbindungen"), nginx hielte sie 60 s: ein POST träfe eine eben geschlossene Verbindung
+    # (502). Darum kürzer als 5 s (Alternative im Relay: RELAY_KEEPALIVE_MS=65000, docs/betrieb.md).
+    keepalive_timeout 4s;
     keepalive 8;                            # ohne diesen Block hält nginx keine Verbindung zum Relay offen
 }
 
