@@ -13,7 +13,7 @@
 - [x] **Unterzeichner über `subjectKeyIdentifier` (SignerInfo Version 3)** — beide Formen gelesen, Version und Form müssen zusammenpassen (`unsupported-version`), Kandidatenwahl über den Hash des `signingCertificate`-Attributs, ein Zertifikat ohne die Erweiterung wird nie gefunden (`tests/ski-signer.test.ts`; Gegenprobe mit `openssl cms -verify` und einem von OpenSSL geschriebenen Token in `tests/openssl.test.ts`; noch kein echter Dienst, der so stempelt)
 - [x] **Merkle-Baum gegen veröffentlichte RFC-6962-Werte** — Wurzeln und Prüfpfade der acht Testblätter (`tests/batch-vectors.test.ts`)
 - [x] **Kern ohne Node-Importe** — Wächter-Test (`tests/coupling.test.ts`)
-- [x] **Läuft in einem Browser** — nur Headless-Chromium 157, 57 Prüfungen in `scripts/browser-check.mjs` (Bibliothek, signierte Relay-Aufrufe, CORS-Preflight, Sammelbetrieb, Solo, vier Fixtures), kein Unterschied zu Node. Firefox und Safari nicht geprüft; der Client (`zeitstempel/client`) ist darin nicht enthalten
+- [x] **Läuft in einem Browser** — nur Headless-Chromium 158, 76 Prüfungen in `scripts/browser-check.mjs` (Bibliothek, signierte Relay-Aufrufe, CORS-Preflight, Sammelbetrieb, Solo, vier Fixtures, Client `zeitstempel/client` mit Beleg, Uhrabgleich, Failover, Abbruch), kein Unterschied zu Node. Firefox und Safari nicht geprüft
 
 ## Relay
 

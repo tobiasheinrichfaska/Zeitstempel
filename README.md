@@ -5,7 +5,7 @@ der einer Datei) **spätestens zu einem bestimmten Zeitpunkt** existierte. Dazu 
 bei einem Zeitstempel-Dienst und prüft es.
 
 **Stand: 0.1.0, Entwurf, nicht auf npm, nicht von einem Menschen sicherheitsgeprüft.** Die Bibliothek ist unter
-Node 24 getestet; im Browser nur in **Headless-Chromium 157** geprüft, am 2026-11-24 einschließlich Relay-Anmeldung, CORS-Preflight, Sammelbetrieb, Solo-Stempel und den vier Fixtures (57 Prüfungen ohne Unterschied zu Node; `scripts/browser-check.mjs`). **Firefox und Safari nicht geprüft.**
+Node 24 getestet; im Browser nur in **Headless-Chromium 158** geprüft, am 2026-12-02 einschließlich Relay-Anmeldung, CORS-Preflight, Sammelbetrieb, Solo-Stempel, den vier Fixtures und des Clients `zeitstempel/client` (76 Prüfungen ohne Unterschied zu Node; `scripts/browser-check.mjs`). **Firefox und Safari nicht geprüft.**
 
 ## Bausteine
 
@@ -179,7 +179,7 @@ const text = serializeEvidence(stamped.value); // kanonischer JSON-Text zum Aufb
 ```
 
 Optionen, Fehlerbehandlung, Fristen, Belegformat und Sicherheit (ein Schlüssel im Browserspeicher ist für die Nutzer lesbar):
-[`docs/client.md`](docs/client.md). Noch nicht im Browser getestet.
+[`docs/client.md`](docs/client.md). Im Browser (Headless-Chromium 158) gegen echte Relays mit Stub-Dienst geprüft (`scripts/browser-check.mjs`, Teil C); Firefox und Safari nicht.
 
 ## Installieren
 

@@ -36,6 +36,20 @@ describe('browser check: wiring', () => {
     expect(text).toContain('process.exit(failed ? 1 : 0)');
   });
 
+  it('part C checks the client of dist/client, and the script stops with exit code 2 without it', () => {
+    const text = read('scripts/browser-check.mjs');
+    expect(text).toContain('async function partC(');
+    expect(text).toContain('await partC(engine, browser)');
+    expect(text).toContain('dist/client/index.js');
+    expect(text).toContain('createRelayClient');
+    expect(text).toContain('verifyEvidence');
+    expect(text).toMatch(/!existsSync\(`\$\{R\}dist\/client\/index\.js`\)[\s\S]{0,120}stop\(/);
+    // the client runs on the real fetch of the browser: no override
+    const partC = text.slice(text.indexOf('async function partC('), text.indexOf('let ran = 0;'));
+    expect(partC).not.toMatch(/\bfetch\s*:/);
+    expect(partC).not.toContain('window.fetch =');
+  });
+
   it('package.json has the script and no Playwright dependency', () => {
     const pkg = JSON.parse(read('package.json')) as {
       scripts: Record<string, string>;

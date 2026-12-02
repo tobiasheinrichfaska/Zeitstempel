@@ -9,8 +9,8 @@ festes, versioniertes JSON-Format und lässt sich später ohne das Relay und ohn
 - Browser und Node, nur Standard-APIs (`fetch`, WebCrypto, `AbortSignal`): kein `node:`, kein `Buffer`, kein `process`
   (Wächter-Test und ESLint). `fetch`, Uhr und Zufall sind Parameter.
 - Wie im Kern **wirft nichts**: Fehler sind Codes (`{ ok: false, reason }`). Status 0.1.0: nicht veröffentlicht, nicht
-  von einem Menschen sicherheitsgeprüft; getestet unter Node gegen ein echtes Relay mit Stub-Dienst, **im Browser noch nicht**
-  (Vorschlag unten).
+  von einem Menschen sicherheitsgeprüft; getestet unter Node gegen ein echtes Relay mit Stub-Dienst und in Headless-Chromium 158
+  (`scripts/browser-check.mjs`, Teil C; Firefox und Safari nicht).
 
 ## Schnellstart
 
@@ -231,8 +231,10 @@ Redundanz.
 
 ## Grenzen und offene Punkte
 
-- Nur unter Node getestet (echtes Relay mit Stub-Dienst, Fake-Relay für Fehlerantworten). Im Browser: noch nicht; ein Prüfplan steht
-  im Bericht zu dieser Änderung (headless Chromium, CORS mit Vorabfrage, `CryptoKey`, Abbruch).
+- Getestet unter Node (echtes Relay mit Stub-Dienst, Fake-Relay für Fehlerantworten) und in Headless-Chromium 158 (`scripts/browser-check.mjs`,
+  Teil C, 19 Prüfungen: echtes `fetch` mit CORS-Vorabfrage, Schlüsselbytes und nicht extrahierbarer `CryptoKey`, Beleg und `verifyEvidence` wie unter Node,
+  Sammelbetrieb und Solo, Uhrabgleich bei `401`, Failover, Abbruch, feindliches `signal`, `timeoutMs`, Pause nach `429`, nichts im Browserspeicher).
+  Firefox und Safari nicht geprüft.
 - `receivedAtMs` ist die Uhr der App und kein Beweis. Ein Beleg beweist nur: dieser Hash lag zu `genTime` vor (bei `batch`: er war
   in der Menge, die der Dienst gestempelt hat; `docs/relay.md`, „Was der Beleg sagt, und was nicht“).
 - Keine eigene Wiederholung bei `500` auf demselben Dienst und keine Frist je Dienst.
