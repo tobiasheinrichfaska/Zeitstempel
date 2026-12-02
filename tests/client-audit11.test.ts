@@ -177,3 +177,50 @@ describe('audit 2026-11-25, low findings', () => {
     });
   });
 });
+
+describe('abort or deadline while the head is being signed', () => {
+  // `random` runs right before `signRelayRequest`: what it does happens before the signing is awaited
+  it('a caller abort during the signing ends the call as aborted, fetch never runs unbounded', async () => {
+    const user = new AbortController();
+    let fetched = 0;
+    const client = make(
+      () => {
+        fetched += 1;
+        return new Promise<ResponseLike>(() => {}); // a relay that never answers
+      },
+      {
+        random: (n) => {
+          user.abort();
+          return new Uint8Array(n).fill(7);
+        },
+        timeoutMs: 3000,
+      },
+    );
+    const t0 = Date.now();
+    expect(failure(await client.stamp(hash, { signal: user.signal })).reason).toBe('aborted');
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(fetched).toBe(0);
+  });
+
+  it('the total deadline firing during the signing ends the call as timeout', async () => {
+    let fetched = 0;
+    const client = make(
+      () => {
+        fetched += 1;
+        return new Promise<ResponseLike>(() => {});
+      },
+      {
+        random: (n) => {
+          const end = Date.now() + 1100; // longer than the deadline: its timer is due when the signing yields
+          while (Date.now() < end);
+          return new Uint8Array(n).fill(7);
+        },
+        timeoutMs: 1000,
+      },
+    );
+    const t0 = Date.now();
+    expect(failure(await client.stamp(hash)).reason).toBe('timeout');
+    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(fetched).toBe(0);
+  });
+});

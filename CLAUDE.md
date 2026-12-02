@@ -17,7 +17,7 @@ an app can prove "this hash existed at the latest at time T".
 **Architecture:** `src/lib/` is the pure library (clock and randomness are parameters, errors are codes,
 the core functions never throw (`buildTimestampRequest`, `readTimestampResponse`, `verifyTimestampToken`, `readServices`, `signRelayRequest`: for no ordinary input; hostile proxies are covered and tested for `buildTimestampRequest`, `verifyTimestampToken`, `equalBytes`, `signRelayRequest`; inputs are copied by length, never iterated); the building blocks `readToken`, `parseCertificate`, `parsePemCertificates` throw `ReaderError` and the byte writers `toBase64`, `toBase64Url`, `toHex` a `TypeError` for a wrong type; strict bounded DER reader written here: no ASN.1 dependency). `relay/` is the I/O around it.
 `services.json` and `anchors/` are data. Status 0.1.0: **not published to npm, not tagged, not
-security-reviewed by a human; library tested under Node; in a browser only in headless Chromium (`scripts/browser-check.mjs`, 57 checks, also the relay authentication; Firefox and Safari not run).**
+security-reviewed by a human; library tested under Node; in a browser only in headless Chromium (`scripts/browser-check.mjs`, 76 checks: library, relay authentication and `zeitstempel/client`; Firefox and Safari not run).**
 
 ## Key rules
 
@@ -107,7 +107,7 @@ npm run spike   # by hand, needs the network (see manual_tests/)
 
 ## Known Limitations
 
-- **Browser: checked in headless Chromium 157 only; `scripts/browser-check.mjs` (after `npm run build`; 57 checks, about 70 s) runs part A with `keys: 'off'` and part B with `signRelayRequest` (key bytes and non-extractable `CryptoKey`), signed cross-origin calls with preflight, batch mode with `verifyBatchedTimestamp` and a solo call against a stub relay, no difference to Node; CI job `browser` (statically checked only, not yet run on GitHub)** (by hand or in CI; needs Playwright with Chromium, which is not a dependency; the script starts its own relays: no environment variable, no key): the four recorded tokens verify (ECDSA P-384
+- **Browser: checked in headless Chromium 158 only; `scripts/browser-check.mjs` (after `npm run build`; 76 checks, about 70 s; exit 2 without `dist/client`) runs part A with `keys: 'off'`, part B with `signRelayRequest` (key bytes and non-extractable `CryptoKey`), signed cross-origin calls with preflight, batch mode with `verifyBatchedTimestamp` and a solo call against a stub relay, no difference to Node, and part C with `zeitstempel/client` (19 checks: stamp with key bytes and `CryptoKey`, evidence round trip and `verifyEvidence` equal to Node, batch and solo, clock correction on 401, failover, abort / hostile signal / `timeoutMs`, 429 pause, nothing written to storage; real fetch, real CORS, no fetch override, stub relays); CI job `browser` (statically checked only, not yet run on GitHub)** (by hand or in CI; needs Playwright with Chromium, which is not a dependency; the script starts its own relays: no environment variable, no key): the four recorded tokens verify (ECDSA P-384
   and RSA-4096 signers), wrong hash / wrong anchor / changed bytes are refused, and a cross-origin call to the
   relay (preflight included) works. Firefox and Safari were not run. In an insecure context (plain http, not
   localhost) `crypto.subtle` is missing and verification answers `unsupported-signature`.
@@ -256,7 +256,7 @@ npm run spike   # by hand, needs the network (see manual_tests/)
   freshness check), and remembered once the relay no longer answers 401. `429`/`503 busy`: `Retry-After`, at most `maxAttempts` (3) per service; failover on network error, 500, 502, 503 (not `busy`) and 504, never on 400/401/403/404/413/415 and never
   after a verification failure of the token. Every attempt has a new `jti`. `timeoutMs` (130000) is the total deadline, not per service. Failures are `ClientFailure` (`network-error`, `timeout`, `aborted`, `relay-error`,
   `bad-response`, else library codes); new reasons `bad-evidence` and `evidence-hash-mismatch`. `verifyEvidence` checks the form, the hash of the evidence against the given one, then the token (single or batch proof) and compares
-  `genTime`, `policy` and `signerNotAfter`; freshness only with `minGenTime`. Tested under Node against a real in-process relay with a stub service and a scripted fake relay, **not in a browser**; a key in browser storage is readable by its users; no `upstream` credentials.
+  `genTime`, `policy` and `signerNotAfter`; freshness only with `minGenTime`. Tested under Node against a real in-process relay with a stub service and a scripted fake relay, and in headless Chromium 158 against real in-process relays with a stub service (`scripts/browser-check.mjs`, part C; Firefox and Safari not run); a key in browser storage is readable by its users; no `upstream` credentials.
 - **One client since 2026-11-25 (decision Tobias):** `zeitstempel/client` (`src/client/`) is the only relay client; the old
   `createRelayClient` of the main entry (`src/lib/client.ts`, auth v2, `GET /v1/services`, unsigned mode) and its tests are removed,
   the main entry has no network code (it keeps the pure relay address helpers of `src/lib/relayAddress.ts`). Ported from it

@@ -519,6 +519,9 @@ class Session {
             signed.reason,
             signed.detail === undefined ? {} : { detail: signed.detail },
           );
+        // the caller's abort or the total deadline may have fired while the head was signed: the listener below
+        // would never see it, and the send would run unbounded (`stamp` turns this into `aborted` / `timeout`)
+        if (signal.aborted) return failure('network-error');
         // the deadline of this one send (`attemptTimeoutMs`): its end is a failover like a network error
         const attempt = new AbortController();
         let attemptTimedOut = false;

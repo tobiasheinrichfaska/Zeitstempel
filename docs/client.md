@@ -9,8 +9,8 @@ festes, versioniertes JSON-Format und lässt sich später ohne das Relay und ohn
 - Browser und Node, nur Standard-APIs (`fetch`, WebCrypto, `AbortSignal`): kein `node:`, kein `Buffer`, kein `process`
   (Wächter-Test und ESLint). `fetch`, Uhr und Zufall sind Parameter.
 - Wie im Kern **wirft nichts**: Fehler sind Codes (`{ ok: false, reason }`). Status 0.1.0: nicht veröffentlicht, nicht
-  von einem Menschen sicherheitsgeprüft; getestet unter Node gegen ein echtes Relay mit Stub-Dienst, **im Browser noch nicht**
-  (Vorschlag unten).
+  von einem Menschen sicherheitsgeprüft; getestet unter Node gegen ein echtes Relay mit Stub-Dienst und in Headless-Chromium 158
+  (`scripts/browser-check.mjs`, Teil C; Firefox und Safari nicht).
 
 ## Schnellstart
 
@@ -123,7 +123,7 @@ Das Relay verlangt, dass `ts` des Kopfes höchstens ±60 s von seiner Uhr abweic
 Antwort (das Relay gibt ihn auch bei `401` frei), bildet `versatz = Date − Uhr der App`, signiert **genau einmal** mit der
 korrigierten Uhr neu und sendet. Genau einmal je `stamp`-Aufruf, nicht endlos; die Korrektur zählt nicht als Versuch von
 `maxAttempts`. Hat die korrigierte Anfrage dann Erfolg (keine `401` mehr), **merkt der Client den Versatz** für die folgenden
-Aufrufe; bleibt auch sie `401`, wird er verworfen.
+Aufrufe; bleibt auch sie `401`, wird er nicht übernommen (ein früher gemerkter Versatz bleibt dabei unverändert).
 
 **Grenze:** nur Versätze bis `maxClockOffsetMs` (Vorgabe 65 s, knapp über dem Fenster von ±60 s des Relays; ein ehrliches Relay braucht nicht mehr) werden übernommen. Zum Signieren dient die korrigierte Uhr, für die **Frischeprüfung** aber die **spätere** von korrigierter und unkorrigierter Sendezeit (`minGenTime = max(...) − minGenTimeSlackMs`): ein Relay mit falschem `Date` kann die Prüfung so nie lockern und kein älteres Token durchlassen. Es kann sie nur verschärfen (Folge: geht die Uhr der App um mehr als `minGenTimeSlackMs` vor, wird ein echtes Token des Relays als `time-too-old` abgelehnt; wer das nicht will, stellt die Uhr oder vergrößert `minGenTimeSlackMs`).
 Eine Uhr, die um mehr abweicht, bleibt `401` (ein Wert für `maxClockOffsetMs` erlaubt mehr; wer ihn erhöht, vertraut dem `Date`
@@ -231,8 +231,10 @@ Redundanz.
 
 ## Grenzen und offene Punkte
 
-- Nur unter Node getestet (echtes Relay mit Stub-Dienst, Fake-Relay für Fehlerantworten). Im Browser: noch nicht; ein Prüfplan steht
-  im Bericht zu dieser Änderung (headless Chromium, CORS mit Vorabfrage, `CryptoKey`, Abbruch).
+- Getestet unter Node (echtes Relay mit Stub-Dienst, Fake-Relay für Fehlerantworten) und in Headless-Chromium 158 (`scripts/browser-check.mjs`,
+  Teil C, 19 Prüfungen: echtes `fetch` mit CORS-Vorabfrage, Schlüsselbytes und nicht extrahierbarer `CryptoKey`, Beleg und `verifyEvidence` wie unter Node,
+  Sammelbetrieb und Solo, Uhrabgleich bei `401`, Failover, Abbruch, feindliches `signal`, `timeoutMs`, Pause nach `429`, nichts im Browserspeicher).
+  Firefox und Safari nicht geprüft.
 - `receivedAtMs` ist die Uhr der App und kein Beweis. Ein Beleg beweist nur: dieser Hash lag zu `genTime` vor (bei `batch`: er war
   in der Menge, die der Dienst gestempelt hat; `docs/relay.md`, „Was der Beleg sagt, und was nicht“).
 - Keine eigene Wiederholung bei `500` auf demselben Dienst und keine Frist je Dienst.
