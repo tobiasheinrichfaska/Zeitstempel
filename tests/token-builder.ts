@@ -1,4 +1,4 @@
-import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+import { generateKeyPairSync, sign, createHash, type KeyObject } from 'node:crypto';
 import { tlv, encodeOid, ctx } from '../src/lib/der.ts';
 
 /** Builds small, valid time stamp tokens (own CA and signer, ECDSA P-256) with single flaws on demand. */
@@ -23,9 +23,10 @@ const ecdsa256 = seq(oidT('1.2.840.10045.4.3.2'));
 const rsa256 = seq(oidT('1.2.840.113549.1.1.11'), tlv(5, new Uint8Array()));
 /** The signature algorithm that fits a signing key (ECDSA P-256 or RSA PKCS#1 v1.5, both with SHA-256). */
 const algFor = (k: any) => (k.privateKey.asymmetricKeyType === 'rsa' ? rsa256 : ecdsa256);
-const rsaPairs = new Map<number, ReturnType<typeof generateKeyPairSync>>();
+type KeyPair = { publicKey: KeyObject; privateKey: KeyObject };
+const rsaPairs = new Map<number, KeyPair>();
 /** An RSA key pair of the given size, generated once per size (key generation is slow). */
-export function rsaKey(bits: number): ReturnType<typeof generateKeyPairSync> {
+export function rsaKey(bits: number): KeyPair {
   let k = rsaPairs.get(bits);
   if (!k) {
     k = generateKeyPairSync('rsa', { modulusLength: bits });
@@ -196,11 +197,8 @@ function essAttribute(kind: Opts['essCertId'], cert: Uint8Array): Uint8Array {
 }
 export function build(o: Opts = {}) {
   const ec = () => generateKeyPairSync('ec', { namedCurve: 'P-256' });
-  const ca =
-    (o.keys?.ca as ReturnType<typeof generateKeyPairSync>) ?? (o.rsa?.ca ? rsaKey(o.rsa.ca) : ec());
-  const tsa =
-    (o.keys?.tsa as ReturnType<typeof generateKeyPairSync>) ??
-    (o.rsa?.tsa ? rsaKey(o.rsa.tsa) : ec());
+  const ca = (o.keys?.ca as KeyPair) ?? (o.rsa?.ca ? rsaKey(o.rsa.ca) : ec());
+  const tsa = (o.keys?.tsa as KeyPair) ?? (o.rsa?.tsa ? rsaKey(o.rsa.tsa) : ec());
   const spki = (k: any) => u(k.publicKey.export({ type: 'spki', format: 'der' }));
   const validity = seq(gt('20200101000000Z'), gt('20400101000000Z'));
   const mkCert = (

@@ -87,7 +87,15 @@ ersten Bau den Digest des Tags nachsehen und festschreiben. Die Schlüsseldatei 
 (`-v /etc/zeitstempel:/etc/zeitstempel:ro`), nicht als Einzeldatei: eine atomar ersetzte Datei (neue Datei schreiben,
 umbenennen) würde im Container bei einem Einzeldatei-Mount die alte bleiben. Zum Anhalten `docker stop -t 15`, damit
 das Relay seine 10 s zum Beenden hat. Der Container läuft als Benutzer 10001; die Schlüsseldatei muss für ihn lesbar sein
-(Gruppe 10001 oder Modus `0644`, nie für andere schreibbar).
+(Gruppe 10001 oder Modus `0644`, nie für andere schreibbar). Auch das **Verzeichnis** muss für ihn durchsuchbar sein:
+die systemd-Vorlage legt `/etc/zeitstempel` mit `0750 root:zeitstempel` an, das der Benutzer 10001 im Container nicht
+betreten kann. Abhilfe: Gruppe des Verzeichnisses und der Datei auf 10001 (`chgrp 10001 /etc/zeitstempel
+/etc/zeitstempel/relay-keys.json`) oder Modus `0755` für das Verzeichnis (die Datei bleibt `0640`/`0644`, nie für andere schreibbar).
+Mit `--read-only` braucht der Container `--tmpfs /tmp` (das Startskript mit `RELAY_KEYS_JSON` schreibt dorthin).
+**`RELAY_HOST` nicht in `relay.env` aktivieren:** `--env-file` übersteuert das `ENV RELAY_HOST=0.0.0.0` des Images, der
+Container wäre von außen unerreichbar, der Health Check (im Container) bliebe grün; die Vorlage lässt die Zeile auskommentiert.
+**nginx vor dem Container:** das Relay schließt Leerlauf-Verbindungen bei Nicht-Loopback-Bindung nach 5 s; die Vorlage setzt
+`keepalive_timeout 4s;` im upstream-Block. Alternative: `RELAY_KEEPALIVE_MS=65000` in `relay.env` (länger als die 60 s von nginx).
 
 ## Container-Dienst ohne Datei-Mount
 
@@ -97,6 +105,7 @@ das Image, startet es mit einem Wegwerf-Schlüssel und fragt `/health`.
 1. **Image:** der Job „Image“ der Prüfung „Tests“ legt `ghcr.io/<Konto>/zeitstempel-relay:<Commit>` ab (nur von `main`,
    nur nach grünen Prüfungen). Das Paket ist beim ersten Mal privat: einmal auf öffentlich stellen oder dem Dienst einen
    Lesezugang geben. Im Image ist kein Geheimnis.
+   Läuft der Dienst mit `--read-only`, braucht er `--tmpfs /tmp`: `relay/container-start.ts` schreibt die Schlüsseldatei nach `tmpdir()`.
 2. **Einstellungen:** `RELAY_SERVICES`, `RELAY_AUDIENCE`, `RELAY_ORIGINS` und **`RELAY_KEYS_JSON`** (der Inhalt der
    Schlüsseldatei in einer Zeile). `RELAY_HOST`, `PORT=8080` und der Pfad setzt das Image selbst.
 3. **Genau eine Instanz**, kein automatisches Skalieren; Health Check `GET /health` auf Port 8080.
