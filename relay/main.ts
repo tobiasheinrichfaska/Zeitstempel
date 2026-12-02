@@ -279,6 +279,7 @@ export function readConfig(
       keys: 'off' as const,
       knownServices,
       warnings: [`auth off, loopback only (${settings.host})`],
+      keyFileWritable: false,
     };
   }
   if (settings.keysFile === '') {
@@ -294,10 +295,20 @@ export function readConfig(
   const keys = readKeys(settings.keysFile, knownServices);
   const warning = checkPermissions(settings.keysFile);
   const warnings = warning === null ? [] : [warning];
+  // The key watcher must know whether the file was writable at the start: that is this warning, not "any warning".
+  const keyFileWritable = warning !== null;
   // An expressly empty list is valid (nobody may stamp), but a start with it is almost always a mistake: say so clearly.
   if (keys.length === 0) warnings.push(EMPTY_KEYS_WARNING);
-  return { settings, services, upstreamAuth, keys, knownServices, warnings };
+  // Not a loopback binding: nothing in front of the relay is known to limit requests per address.
+  if (settings.host !== undefined && !LOOPBACK_HOSTS.includes(settings.host)) {
+    warnings.push(NON_LOOPBACK_WARNING);
+  }
+  return { settings, services, upstreamAuth, keys, knownServices, warnings, keyFileWritable };
 }
+
+/** Printed at the start when the relay binds a non-loopback address. No request data. */
+export const NON_LOOPBACK_WARNING =
+  'Das Relay bindet keine Loopback-Adresse: es hat selbst keine Begrenzung pro Adresse, ein Reverse-Proxy mit Ratenbegrenzung pro Adresse ist Pflicht (ungültige Signaturen kosten je etwa 0,1 ms CPU, gemessen: etwa 5000 pro Sekunde kosten etwa einen halben Kern; der Schutz ist der Proxy; docs/relay.md, docs/betrieb.md)';
 
 /** The start line: port, services and whether requests are authenticated. No key data. */
 export function startEvent(
@@ -498,7 +509,7 @@ export function main(): void {
             );
           },
           // the permission check of the start, repeated at every look: a warning once per change of state
-          writableAtStart: warnings.length > 0,
+          writableAtStart: config.keyFileWritable,
           onWritable: (message) => {
             relay.noteKeyFileWritable();
             console.error(JSON.stringify({ event: 'warning', message }));

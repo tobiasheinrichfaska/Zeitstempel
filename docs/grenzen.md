@@ -446,6 +446,20 @@ folgt ehrlich:
 - Ein frisch ausgestelltes Token prüft man mit `minGenTime` (s. „Frische“ oben), solange man weiß, wann man es
   angefordert hat; später nicht mehr.
 
+## Sperrung: Stand 2026-12-02
+
+- **Gemessen** (`openssl 3.0.13`, `openssl ts -reply -token_out` und `openssl asn1parse` auf `tests/fixtures/{certum,digicert,sectigo,freetsa}.tsr`,
+  am 2026-12-02 erneut geprüft): Keines der vier aufgezeichneten Tokens enthält Sperrdaten. Kein `[1] crls`, keine
+  OCSP-Antwort, kein `adbe-revocationInfoArchival`. In den mitgelieferten Zertifikaten stehen nur **Verweise**
+  (`CRL Distribution Points`, OCSP-Adresse in `Authority Information Access`), nicht die Daten selbst.
+- Die Bibliothek prüft **keine** Sperrung (weder aus dem Token noch von außen) und holt keine Sperrdaten.
+- **Folge für Langzeitnachweise:** Wird der Schlüssel eines Dienstes später kompromittiert und das Zertifikat gesperrt,
+  lässt sich ein altes echtes Token nicht von einer zurückdatierten Fälschung unterscheiden. Sperrdaten müssten
+  **zeitnah nach dem Stempeln** beschafft und aufbewahrt werden; später beschaffte sagen nichts über den Zustand zur
+  `genTime`. Mit diesem Stand bleiben nur: rechtzeitig neu stempeln und mehrere Dienste verwenden (Abschnitt
+  „Langzeitaussage“).
+- Optionen und Folgen für die Bibliothek: Entwurf `docs/entwurf-widerruf.md` (nichts gebaut, nichts entschieden).
+
 ## Solo-Stempel (Schlüsselart 2)
 
 Ein Stempel mit `mode: "solo"` ist ein **gewöhnlicher Einzelstempel auf den Hash** (ohne Baum, ohne `batch`): er wird mit

@@ -437,6 +437,88 @@ describe('relay/main.ts as a process', () => {
     ).toHaveLength(1);
   });
 
+  describe('warning of a non-loopback binding and the permission warning kept apart', () => {
+    const base = {
+      RELAY_ORIGINS: 'https://app.example',
+      RELAY_SERVICES: 'freetsa',
+      RELAY_KEYS_FILE: '/x/k.json',
+      RELAY_AUDIENCE: TEST_AUDIENCE,
+    };
+    const one = { id: 'a', publicKey: toBase64Url(makeTestKey('a').publicKey) };
+    const read = (env: Record<string, string>, perm: string | null = null, empty = false) =>
+      readConfig(
+        { ...base, ...env },
+        () => SERVICES,
+        (p, known) =>
+          loadKeys(p, () => JSON.stringify({ version: 3, keys: empty ? [] : [one] }), known),
+        () => perm,
+      );
+    const proxyWarnings = (w: readonly string[]) => w.filter((m) => m.includes('Reverse-Proxy'));
+
+    it('a non-loopback binding gives exactly one warning about the proxy, without request data', () => {
+      for (const host of ['0.0.0.0', '10.0.0.5', '::']) {
+        const cfg = read({ RELAY_HOST: host });
+        const w = proxyWarnings(cfg.warnings);
+        expect(w, host).toHaveLength(1);
+        expect(w[0]).toContain('keine Begrenzung pro Adresse');
+        expect(w[0]).toContain('docs/relay.md');
+        expect(w[0]).toContain('docs/betrieb.md');
+        expect(cfg.keys).toHaveLength(1); // behaviour unchanged: the start goes on
+      }
+    });
+
+    it('a loopback binding (also the default) gives no such warning', () => {
+      for (const env of [
+        {},
+        { RELAY_HOST: '127.0.0.1' },
+        { RELAY_HOST: '::1' },
+        { RELAY_HOST: 'localhost' },
+      ]) {
+        expect(proxyWarnings(read(env).warnings), JSON.stringify(env)).toEqual([]);
+      }
+    });
+
+    it('keyFileWritable follows the permission check only, not other warnings', () => {
+      expect(read({}, null).keyFileWritable).toBe(false);
+      expect(read({}, 'Schlüsseldatei beschreibbar').keyFileWritable).toBe(true);
+      expect(read({ RELAY_HOST: '0.0.0.0' }, null).keyFileWritable).toBe(false);
+      expect(read({}, null, true).keyFileWritable).toBe(false); // empty list: a warning, but not "writable"
+      expect(read({ RELAY_HOST: '0.0.0.0' }, 'x', true).keyFileWritable).toBe(true);
+    });
+  });
+
+  it.skipIf(!posix)(
+    'a non-loopback start prints the proxy warning once, a loopback start does not',
+    async () => {
+      writeFileSync(keysPath, keyFile([KEY_A]), { mode: 0o600 });
+      const open = await startMain({ RELAY_HOST: '0.0.0.0' });
+      const lines = (p: typeof open) => p.err.filter((l) => l.includes('Reverse-Proxy'));
+      expect(lines(open)).toHaveLength(1);
+      expect(lines(open)[0]).toContain('"event":"warning"');
+      open.child.kill('SIGTERM');
+      await open.exited;
+      const local = await startMain();
+      expect(lines(local)).toHaveLength(0);
+      local.child.kill('SIGTERM');
+      await local.exited;
+    },
+    30_000,
+  );
+
+  it.skipIf(!posix)(
+    'an empty key list at the start does not count as a writable file: the later chmod is warned about',
+    async () => {
+      writeFileSync(keysPath, JSON.stringify({ version: 3, keys: [] }), { mode: 0o600 });
+      const p = await startMain();
+      const perm = () => p.err.filter((l) => l.includes('Modus 664'));
+      chmodSync(keysPath, 0o664);
+      expect(await until(() => perm().length === 1, 15_000)).toBe(true);
+      p.child.kill('SIGTERM');
+      await p.exited;
+    },
+    30_000,
+  );
+
   it('a PORT that is not decimal ends the start with a German config-error line and exit code 1', async () => {
     const child = spawn(process.execPath, ['relay/main.ts'], {
       cwd: ROOT,
