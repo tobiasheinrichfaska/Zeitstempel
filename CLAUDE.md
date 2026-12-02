@@ -132,7 +132,7 @@ npm run spike   # by hand, needs the network (see manual_tests/)
   http). The tests judge certificate validity at the stamped time, so the recorded answers stay valid after their
   certificates expire.
 - **Relay (one instance runs for testing since 2026-11-27, no per-address limit there yet; no authentication test against a paid (qualified) service).** The relay knows no
-  addresses: a reverse proxy with a connection and rate limit per address is mandatory for operation. Its server
+  addresses: a reverse proxy with a connection and rate limit per address is mandatory for operation. A non-loopback binding (`RELAY_HOST` not 127.0.0.1/::1/localhost) makes the start write one German warning about exactly that (`NON_LOOPBACK_WARNING`; `readConfig` gives `keyFileWritable` separately for the key watcher, so other warnings no longer count as "file writable"). Its server
   limits the open connections (256) and the time for a whole request, headers included (5 s) (`relay/limits.ts`).
   The counters are global (all services, each service) and per key id; they live in memory only. With the shipped
   services (4 requests per minute each at 15 s, 12 for FreeTSA at 5 s: 24 together) one valid key with 4 requests per

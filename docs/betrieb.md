@@ -44,6 +44,8 @@ Voraussetzungen, vor dem ersten echten Stempel:
       nur öffentliche Schlüssel, aber wer sie schreiben kann, kann einen eigenen Schlüssel eintragen und stempeln.
       Nie im Repository (die `.gitignore` hält `*keys*.json` heraus). Der Start warnt (`keyFileWritable`), wenn Gruppe
       oder Andere schreiben können: Warnung ernst nehmen, nicht übergehen.
+      Bei `RELAY_HOST=0.0.0.0` (Container, Proxy auf anderem Rechner) schreibt der Start außerdem eine Warnung: das Relay
+      hat keine Begrenzung pro Adresse, der Reverse-Proxy mit Ratenbegrenzung pro Adresse ist Pflicht (`docs/relay.md`).
 - [ ] **Überwacher** (systemd oder Docker mit Neustartrichtlinie) startet das Relay auch nach Exit-Code 0 neu
       (`Restart=always`, Docker `--restart=always`). Sonst bleibt das Relay nach `restartAfter` aus.
 - [ ] **Einstellungen:** `RELAY_SERVICES=freetsa`, `RELAY_KEYS_FILE`, `RELAY_AUDIENCE` (der Name dieses Relays im signierten Kopf, üblich seine öffentliche

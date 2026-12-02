@@ -46,6 +46,12 @@ Rechner braucht `RELAY_HOST=0.0.0.0`** (oder die eigene Adresse); das ist dann e
 Betreibers. Wer ein Relay von früher ohne `RELAY_HOST` startet und es von außen erreichen will, muss den Wert jetzt
 setzen (sonst ist es nur lokal erreichbar: der sichere Fehler).
 
+**Warnung bei Nicht-Loopback-Bindung:** Bindet das Relay etwas anderes als `127.0.0.1`, `::1` oder `localhost`, schreibt
+der Start genau eine Zeile `{"event":"warning","message":"Das Relay bindet keine Loopback-Adresse: …"}` auf stderr: das
+Relay hat selbst **keine Begrenzung pro Adresse**, ein Reverse-Proxy mit Ratenbegrenzung pro Adresse ist Pflicht. Gemessen:
+eine ungültige Signatur kostet etwa 0,1 ms CPU, etwa 5000 pro Sekunde kosten etwa einen halben Kern; der Schutz ist der
+Proxy. Die Warnung enthält keine Anfragedaten und ändert nichts am Verhalten (der Start gelingt).
+
 `RELAY_AUTH=off` lauscht ebenfalls auf `127.0.0.1` (eine andere Adresse als `127.0.0.1`, `::1` oder `localhost` wird
 abgelehnt) und schreibt beim Start `{"event":"warning","message":"auth off, loopback only (…)"}` auf stderr. Ein Relay
 ohne Anmeldung ist so nicht von außen erreichbar.
