@@ -72,6 +72,30 @@ describe('browser check: wiring', () => {
     expect(wf).toMatch(/^ {2}tests:/m);
   });
 
+  it('the workflow is hardened: pinned actions, no stored token, push rights only in the push job', () => {
+    const wf = read('.github/workflows/tests.yml');
+    // every `uses:` is a full commit SHA with the tag as a comment
+    const uses = wf.match(/^\s*(?:- )?uses: .*$/gm) ?? [];
+    expect(uses.length).toBeGreaterThan(0);
+    for (const u of uses) expect(u).toMatch(/uses: [\w.-]+\/[\w.-]+@[0-9a-f]{40} # v\d+/);
+    expect(wf.match(/^\s*- uses: actions\/checkout@/gm)).toHaveLength(
+      wf.match(/persist-credentials: false/g)?.length ?? -1,
+    );
+    // only the job `push` may write packages, and only on a push to main
+    expect(wf.match(/packages: write/g)).toHaveLength(1);
+    const pushJob = wf.slice(wf.search(/^ {2}push:\n {4}name: Push image/m));
+    expect(pushJob).toContain('packages: write');
+    expect(pushJob).toContain("github.ref == 'refs/heads/main'");
+    expect(pushJob).toMatch(/needs: \[image\]/);
+    expect(pushJob).not.toContain('actions/checkout');
+    const imageJob = wf.slice(
+      wf.search(/^ {2}image:/m),
+      wf.search(/^ {2}push:\n {4}name: Push image/m),
+    );
+    expect(imageJob).not.toContain('docker push');
+    expect(imageJob).not.toContain('docker login');
+  });
+
   it('dependabot.yml updates the actions and npm weekly', () => {
     const text = read('.github/dependabot.yml');
     expect(text).toMatch(/package-ecosystem: github-actions/);
