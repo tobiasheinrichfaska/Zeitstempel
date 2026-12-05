@@ -191,7 +191,7 @@ npm run spike   # by hand, needs the network (see manual_tests/)
   Windows, slots, queues and the service budget count per (service, identity), the identity being a SHA-256 digest in
   memory only (never output, logged or counted); at most 64 identities per service, then `503 busy`; `perMinuteTotal` and
   `perMinutePerKey` count every request as before. Code: `relay/credentials.ts`. Only against stubs (`tests/upstream-auth.test.ts`,
-  `tests/upstream-network.test.ts`, a TLS stub); credentials in browser storage are readable by that browser's users; no
+  `tests/upstream-network.test.ts`, `tests/upstream-limits.test.ts`: size cap, hard total deadline, answer cut off mid-body, fixed headers, timer cleanup, each shown red under its mutation; a TLS stub, skipped without openssl); credentials in browser storage are readable by that browser's users; no
   IP-allow-list or certificate services (`docs/relay.md`).
 - **Token content rules (`tests/tstinfo.test.ts`, `tests/rsa-bits.test.ts`, `tests/batch-vectors.test.ts`):** the `tsa` field of
   the TSTInfo must name the signer (subject or an entry of the same kind in the subjectAltName, else `tsa-mismatch`;
