@@ -238,8 +238,10 @@ function nameValue(node: Node): string {
   const v = node.value;
   let text: string | null = null;
   try {
-    if (node.tag === 0x0c) text = new TextDecoder('utf-8', { fatal: true }).decode(v);
-    else if (node.tag === 0x1e) text = new TextDecoder('utf-16be', { fatal: true }).decode(v);
+    if (node.tag === 0x0c)
+      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(v);
+    else if (node.tag === 0x1e)
+      text = new TextDecoder('utf-16be', { fatal: true, ignoreBOM: true }).decode(v);
     else if (node.tag === 0x14)
       text = new TextDecoder('latin1').decode(v); // TeletexString: Latin-1 subset
     else if (STRING_TAGS.has(node.tag)) text = new TextDecoder('latin1').decode(v);
@@ -253,7 +255,7 @@ function nameValue(node: Node): string {
   const folded = text
     .replace(/[A-Z]/g, (c) => c.toLowerCase())
     .replace(/ +/g, ' ')
-    .trim();
+    .replace(/^ | $/g, ''); // only U+0020: not trim(), which also drops tab, newline, NBSP, U+FEFF
   return `s:${folded}`;
 }
 
